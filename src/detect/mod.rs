@@ -72,10 +72,11 @@ pub enum Agent {
     Letta,
     Maki,
     Muse,
+    Freehand,
 }
 
 impl Agent {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Pi,
         Self::Claude,
         Self::Codex,
@@ -100,9 +101,10 @@ impl Agent {
         Self::Letta,
         Self::Maki,
         Self::Muse,
+        Self::Freehand,
     ];
 
-    pub const SCREEN_MANIFEST_AGENTS: [Self; 22] = [
+    pub const SCREEN_MANIFEST_AGENTS: [Self; 23] = [
         Self::Pi,
         Self::Claude,
         Self::Codex,
@@ -125,6 +127,7 @@ impl Agent {
         Self::Letta,
         Self::Maki,
         Self::Muse,
+        Self::Freehand,
     ];
 }
 
@@ -154,6 +157,7 @@ pub fn agent_label(agent: Agent) -> &'static str {
         Agent::Letta => "letta",
         Agent::Maki => "maki",
         Agent::Muse => "muse",
+        Agent::Freehand => "freehand",
     }
 }
 
@@ -189,6 +193,7 @@ pub fn interactive_agent_executable(agent: Agent) -> &'static str {
         Agent::Letta => "letta",
         Agent::Maki => "maki",
         Agent::Muse => "muse",
+        Agent::Freehand => "freehand",
     }
 }
 
@@ -229,6 +234,7 @@ fn lookup_agent(name: &str) -> Option<Agent> {
         "letta" | "letta-code" | "letta code" => Some(Agent::Letta),
         "maki" => Some(Agent::Maki),
         "muse" | "muse-code" | "muse-cli" => Some(Agent::Muse),
+        "freehand" => Some(Agent::Freehand),
         _ if is_muse_versioned_binary(name) => Some(Agent::Muse),
         _ => None,
     }
@@ -1035,6 +1041,8 @@ mod tests {
         assert_eq!(identify_agent("muse-code"), Some(Agent::Muse));
         assert_eq!(identify_agent("muse-cli"), Some(Agent::Muse));
         assert_eq!(identify_agent("muse-bin-0.1.0-R708.1"), Some(Agent::Muse));
+        assert_eq!(identify_agent("freehand"), Some(Agent::Freehand));
+        assert_eq!(identify_agent("FreeHand"), Some(Agent::Freehand));
         assert_eq!(identify_agent("muse-bin-1.2.3"), Some(Agent::Muse));
         assert_eq!(
             identify_agent("/home/user/.local/bin/muse-bin-0.2.1-R1215.1"),
@@ -1117,6 +1125,7 @@ mod tests {
             (Agent::Letta, "letta"),
             (Agent::Maki, "maki"),
             (Agent::Muse, "muse"),
+            (Agent::Freehand, "freehand"),
         ];
         assert_eq!(expected.len(), Agent::ALL.len());
         for (agent, executable) in expected {
@@ -1640,6 +1649,29 @@ mod tests {
         assert_eq!(
             identify_agent_in_job(&job),
             Some((Agent::Hermes, "hermes".to_string()))
+        );
+    }
+
+    #[test]
+    fn identify_agent_in_job_detects_python_shebang_freehand() {
+        // The pip/uv console script runs as `python3.12 /usr/local/bin/freehand`.
+        let job = crate::platform::ForegroundJob {
+            process_group_id: 123,
+            processes: vec![foreground_process(
+                123,
+                "freehand",
+                &[
+                    "/usr/local/bin/python3.12",
+                    "/usr/local/bin/freehand",
+                    "--resume",
+                    "20261206-173204-f2e6d6",
+                ],
+            )],
+        };
+
+        assert_eq!(
+            identify_agent_in_job(&job),
+            Some((Agent::Freehand, "freehand".to_string()))
         );
     }
 

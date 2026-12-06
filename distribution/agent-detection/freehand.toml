@@ -1,0 +1,127 @@
+id = "freehand"
+version = "2026.12.06.1"
+min_engine_version = 1
+updated_at = "2026-12-06T00:00:00Z"
+
+# Freehand (prompt_toolkit) keeps a fixed block at the bottom of the screen:
+#
+#    ┆                                              busy only
+#    ● Reading the tests…  12s · ↓ 1.2k tokens · esc to interrupt
+#    │  $ cargo test · 3s                          running command, its tail
+#                                                  busy only (blank row)
+#   ──────────────────────────────────────────
+#   › <input, or a placeholder when empty>
+#   ──────────────────────────────────────────
+#     <model>   <hint>            NN% context ▰▰▱   $0.12
+#
+# The hint is "? for shortcuts" when idle and "enter queues a message" while
+# the model works. The empty-input placeholder also changes:
+# "Ask anything · / commands · @ files" when idle and "Write to the model; it
+# reads this before its next step" while busy. A narrow footer drops the hint
+# and the activity row drops "esc to interrupt" first, so each state has more
+# than one independent gate. The slash-command menu and the ? help replace the
+# footer, so idle falls back to the input line itself.
+#
+# Freehand has a single bash tool and no approval prompts: the model never
+# waits on the person mid-turn. Only two screens wait on the person: the
+# folder-trust question on the first launch in a folder and the sign-in
+# picker shown when there is nothing to sign requests with. Other pickers
+# (/model, /resume, /theme, ...) are opened by the person from an idle prompt.
+# Freehand sets no OSC title or OSC 9;4 progress.
+
+# The sign-in picker opens by itself when there is nothing to sign requests
+# with. /login shows the same rows under "Sign in" without the subtitle, and
+# that one the person asked for. Its rows wrap in narrow panes, so the title
+# can sit far above the key hint.
+[[rules]]
+id = "setup_signin_picker"
+state = "blocked"
+priority = 980
+region = "whole_recent"
+visible_blocker = true
+contains = ["set up freehand", "nothing to sign requests with yet", "continue with claude"]
+line_regex = ['^ (?:\d+ of \d+|↑↓ move · enter select · esc cancel)\s*$']
+
+# The first launch in a folder asks whether to trust it before the prompt
+# appears; nothing proceeds until the person answers.
+[[rules]]
+id = "trust_folder_picker"
+state = "blocked"
+priority = 980
+region = "bottom_non_empty_lines(14)"
+visible_blocker = true
+contains = ["do you trust the files in this folder?", "enter select", "esc cancel"]
+any = [
+  { contains = ["yes, i trust this folder"] },
+  { line_regex = ['^ \d+ of \d+\s*$'] },
+]
+
+[[rules]]
+id = "activity_row_working"
+state = "working"
+priority = 960
+region = "above_prompt_box"
+visible_working = true
+any = [
+  { line_regex = ['^ ● \S.*…  \d+(?:s|m \d{2}s|h \d{2}m)(?: · |\s*$)'] },
+  { line_regex = ['^ ● \S.*…  .*· esc to interrupt\s*$'] },
+]
+
+[[rules]]
+id = "footer_busy_hint_working"
+state = "working"
+priority = 950
+region = "after_last_horizontal_rule"
+visible_working = true
+any = [
+  { contains = ["enter queues a message"] },
+  { contains = ["the model is working: esc stops the turn"] },
+]
+
+[[rules]]
+id = "busy_placeholder_working"
+state = "working"
+priority = 940
+region = "prompt_box_body"
+visible_working = true
+line_regex = ['^› Write to the model; it']
+
+# Pickers and the one-line question replace the input block. They are opened
+# from an idle prompt by the person (/model, /resume, /rewind, ...).
+[[rules]]
+id = "picker_idle"
+state = "idle"
+priority = 900
+region = "bottom_non_empty_lines(2)"
+visible_idle = true
+any = [
+  { line_regex = ['^ ↑↓ move · enter select · esc cancel'] },
+  { line_regex = ['^ (?:\d+ characters · )?enter (?:done|save) · esc cancel\s*$'] },
+]
+
+[[rules]]
+id = "footer_idle_hint"
+state = "idle"
+priority = 860
+region = "after_last_horizontal_rule"
+visible_idle = true
+contains = ["? for shortcuts"]
+
+[[rules]]
+id = "idle_placeholder"
+state = "idle"
+priority = 850
+region = "prompt_box_body"
+visible_idle = true
+line_regex = ['^› Ask anything · / commands · @ files']
+
+# Typed input hides the placeholder and a narrow footer drops the hint. The
+# working rules above outrank this, so it only decides when no busy chrome is
+# visible.
+[[rules]]
+id = "prompt_line_idle"
+state = "idle"
+priority = 800
+region = "prompt_box_body"
+visible_idle = true
+line_regex = ['^(?:› |!)']
